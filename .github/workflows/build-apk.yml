@@ -1,0 +1,74 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test --reporter=expanded
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Inspect the APK for identifying strings
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          APK=build/app/outputs/flutter-apk/app-debug.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | head -1 || true)
+          if [ -n "$AAPT" ]; then "$AAPT" dump badging "$APK" 2>/dev/null | head -3 || true; fi
+          echo "--- scan for identifying strings ---"
+          for term in abhi frances 9529843414 com.ambi pune; do
+            if unzip -p "$APK" 'assets/flutter_assets/kernel_blob.bin' 'classes*.dex' 'resources.arsc' 2>/dev/null | grep -aiq -- "$term"; then
+              echo "FOUND: $term"
+            else
+              echo "clean: $term"
+            fi
+          done
+
+      # Artifact storage on this account is over quota, so the APK goes to a
+      # plain download link instead. Anyone with the link can download it.
+      - name: Publish test APK to gofile
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-debug.apk
+          ls -l "$APK"
+          SRV=$(curl -s https://api.gofile.io/servers | jq -r '.data.servers[0].name')
+          RESP=$(curl -s -F "file=@${APK}" "https://${SRV}.gofile.io/contents/uploadfile")
+          echo "$RESP" | jq -r '{status, page: .data.downloadPage, size: .data.size, name: .data.name}'
+          PAGE=$(echo "$RESP" | jq -r '.data.downloadPage')
+          echo "TEST_APK_DOWNLOAD_PAGE=$PAGE" >> "$GITHUB_ENV"
+          echo "Test APK: $PAGE"
+
+      - name: Keep the APK as an artifact when storage allows
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: remoteward-feedback-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 1
