@@ -55,6 +55,31 @@ jobs:
       # plain download link instead. Anyone with the link can download it.
       - name: Publish test APK to gofile
         run: |
+          set -uo pipefail
+          APK=build/app/outputs/flutter-apk/app-debug.apk
+          ls -l "$APK"
+          SRV=$(curl -s --max-time 30 https://api.gofile.io/servers | jq -r '.data.servers[0].name')
+          echo "gofile server: $SRV"
+          for attempt in 1 2 3; do
+            echo "upload attempt $attempt"
+            RESP=$(curl -s --max-time 150 -F "file=@${APK}" "https://${SRV}.gofile.io/contents/uploadfile" || true)
+            echo "${RESP:0:400}"
+            PAGE=$(echo "$RESP" | jq -r '.data.downloadPage // empty' 2>/dev/null || true)
+            if [ -n "$PAGE" ]; then
+              echo "Test APK: $PAGE"
+              echo "TEST_APK_DOWNLOAD_PAGE=$PAGE" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            SRV=$(curl -s --max-time 30 https://api.gofile.io/servers | jq -r '.data.servers[0].name')
+            sleep 5
+          done
+          echo "gofile upload did not complete after 3 attempts"
+          exit 1
+
+      # Artifact storage on this account is over quota, so the APK goes to a
+      # plain download link instead. Anyone with the link can download it.
+      - name: Publish test APK to gofile
+        run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-debug.apk
           ls -l "$APK"
