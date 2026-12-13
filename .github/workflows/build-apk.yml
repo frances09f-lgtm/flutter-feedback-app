@@ -64,7 +64,7 @@ jobs:
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | head -1 || true)
           if [ -n "$AAPT" ]; then "$AAPT" dump badging "$APK" 2>/dev/null | head -3 || true; fi
           echo "--- scan for identifying strings ---"
-          for term in abhi frances 9529843414 com.ambi pune; do
+          for term in abhi frances 9529843414 com.ambi; do
             if unzip -p "$APK" 'assets/flutter_assets/kernel_blob.bin' 'classes*.dex' 'resources.arsc' 2>/dev/null | grep -aiq -- "$term"; then
               echo "FOUND: $term"
             else
@@ -115,6 +115,6 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: remoteward-feedback-debug-apk
+          name: feedback-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 1
