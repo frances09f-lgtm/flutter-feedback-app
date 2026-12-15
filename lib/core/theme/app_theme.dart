@@ -26,7 +26,7 @@ class AppColors {
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData build() {
+  static ThemeData build({String? fontFamily}) {
     final ColorScheme scheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: Brightness.light,
@@ -35,6 +35,7 @@ class AppTheme {
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
+      fontFamily: fontFamily,
       scaffoldBackgroundColor: AppColors.background,
       textTheme: const TextTheme(
         headlineMedium: TextStyle(

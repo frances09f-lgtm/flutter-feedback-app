@@ -50,3 +50,4 @@ app.*.map.json
 # Local build outputs and IDE noise
 *.jks.bak
 key.properties
+test/frames/

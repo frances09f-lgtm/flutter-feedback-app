@@ -71,10 +71,12 @@ class GhostButton extends StatelessWidget {
     return TextButton.icon(
       onPressed: onPressed,
       icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 18),
-      label: Text(label),
+      label: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.muted)),
       style: TextButton.styleFrom(
         foregroundColor: AppColors.muted,
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: (Theme.of(context).textTheme.labelLarge ??
+                const TextStyle(fontFamily: 'Roboto'))
+            .copyWith(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     );
   }
