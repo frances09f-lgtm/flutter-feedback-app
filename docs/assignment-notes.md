@@ -28,6 +28,11 @@ specific ("Downloads through scoped storage or MediaStore"), so `MediaStoreBridg
 stays valid across machines and CI, and an APK built on CI installs over one built locally. The passwords are in
 the README on purpose; for a store release this moves to CI secrets.
 
+**Two doors to the same owner gate.** Google sign-in through Firebase is the brief's requirement, but a build
+that cannot be configured is a build nobody can review. So the owner gate has a second door: a device owner
+(name, email, passcode) stored as a salted SHA-256 hash in SQLite, which unlocks the dashboard and the export the
+same way. The Google button appears and takes over the moment `google-services.json` is present.
+
 **Firebase optional at build time.** The google-services plugin is applied only when `google-services.json`
 exists. That lets the project compile, test and be reviewed before a Firebase project is attached, and the login
 screen says plainly that sign-in is not configured instead of faking a session that looks real.

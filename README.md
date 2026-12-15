@@ -10,7 +10,7 @@ Built for the RemoteWard Care "Flutter Development internship" assignment.
 
 | Requirement | Implementation |
 | --- | --- |
-| Google Sign-In through Firebase Authentication | `lib/data/services/auth_service.dart` (`google_sign_in` 7.x + `firebase_auth`), login screen in `lib/ui/screens/login_screen.dart` |
+| Google Sign-In through Firebase Authentication | `lib/data/services/auth_service.dart` (`google_sign_in` 7.x + `firebase_auth`), login screen in `lib/ui/screens/login_screen.dart`. Turns on automatically when a Firebase config is present; until then the same owner gate is served by a passcode-protected device owner stored on the phone |
 | Device-owner-only access | The app is gated on a signed-in account; the dashboard and CSV export sit behind that session and a biometric prompt |
 | Submitter details screen (name, email, contact) | Step 1, `_DetailsStep` in `lib/ui/screens/feedback_flow_page.dart` |
 | Detailed bug/issue description screen | Step 2, `_DescriptionStep` (2000 character limit, minimum length validation) |
@@ -61,6 +61,16 @@ Built and verified with Flutter 3.50.3 (Dart 3.14), AGP 9.3.1, Kotlin 2.4.20, JD
 CI: `.github/workflows/build-apk.yml` runs analyze, tests and a debug APK build on every push to `main` and
 uploads the APK as an artifact.
 
+### Two ways in
+
+The owner gate has two doors and the app picks the right one at runtime:
+
+1. **Google, through Firebase Authentication** - the brief's requirement. Used as soon as `android/app/google-services.json`
+   exists in the build; nothing else changes.
+2. **Device owner passcode** - first run asks for a name, email and a 4-8 digit passcode, stored as a salted SHA-256
+   hash in the `device_owner` table; later runs unlock with it. This keeps the app fully usable, and the owner-only
+   dashboard and CSV export genuinely gated, before a Firebase project exists.
+
 ### Firebase / Google Sign-In setup
 
 `google-services.json` is **not** committed yet, because it needs the Firebase project owner. The build is wired
@@ -74,8 +84,8 @@ so that the `com.google.gms.google-services` plugin is applied automatically as 
 3. Enable the Google sign-in provider under Authentication > Sign-in method.
 4. Download `google-services.json` into `android/app/` and rebuild.
 
-Until then the login screen says Google Sign-In is not configured and offers a local preview session so the
-rest of the flow (form, attachments, storage, CSV export, biometric gate) can be reviewed on device.
+Until then the login screen offers the device owner sign-in described above, and switches to the Google button
+once the config file is in place.
 
 ### Signing
 

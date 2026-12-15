@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 
 import '../../data/local/app_database.dart';
+import '../../data/local/device_owner_store.dart';
 import '../../data/local/feedback_dao.dart';
 import '../../data/repositories/feedback_repository.dart';
 import '../../data/services/auth_service.dart';
@@ -24,7 +25,9 @@ Future<void> configureDependencies({
   }
 
   final AppDatabase appDatabase = database ?? AppDatabase();
-  final AuthService auth = authService ?? AuthService();
+  locator.registerLazySingleton<DeviceOwnerStore>(() => DeviceOwnerStore(appDatabase));
+  final AuthService auth =
+      authService ?? AuthService(ownerStore: locator<DeviceOwnerStore>());
   final MediaStoreService store = mediaStore ?? MediaStoreService();
 
   locator.registerSingleton<AppDatabase>(appDatabase);

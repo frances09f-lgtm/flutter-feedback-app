@@ -82,7 +82,7 @@ class _FeedbackFlowView extends StatelessWidget {
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
                 ),
                 Text(
-                  owner.isPreview ? 'Preview session' : 'Device owner',
+                  owner.isDeviceOwner ? 'Device owner' : 'Signed in with Google',
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: AppColors.muted),
                 ),
               ],

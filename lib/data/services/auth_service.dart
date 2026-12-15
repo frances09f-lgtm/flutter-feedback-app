@@ -2,13 +2,23 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../core/utils/passcode.dart';
+import '../local/device_owner_store.dart';
+
 /// The signed-in device owner.
 class OwnerAccount {
-  const OwnerAccount({required this.email, this.displayName, this.isPreview = false});
+  const OwnerAccount({
+    required this.email,
+    this.displayName,
+    this.isDeviceOwner = false,
+  });
 
   final String email;
   final String? displayName;
-  final bool isPreview;
+
+  /// True when the account was created on this phone rather than through
+  /// Firebase, which is the path used until a Firebase config is added.
+  final bool isDeviceOwner;
 
   String get label => displayName?.trim().isNotEmpty == true ? displayName! : email;
 }
@@ -20,18 +30,26 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-/// Google sign-in through Firebase Authentication.
+/// Two ways in, same owner gate behind them.
 ///
-/// The Firebase config (google-services.json) is optional at build time so the
-/// project can be compiled and reviewed before a Firebase project exists. When
-/// it is missing, [isFirebaseConfigured] is false and the app offers a clearly
-/// labelled local preview session instead of failing at the login screen.
+/// 1. Google sign-in through Firebase Authentication, used as soon as
+///    google-services.json is present in android/app/.
+/// 2. A device owner registered on the phone itself: name, email and a
+///    passcode, stored as a salted hash in SQLite. This keeps the app usable
+///    (and the owner-only export real) before a Firebase project exists.
 class AuthService {
+  AuthService({required this.ownerStore});
+
+  final DeviceOwnerStore ownerStore;
+
   bool _firebaseReady = false;
   bool _googleInitialised = false;
-  OwnerAccount? _previewAccount;
+  OwnerAccount? _deviceOwner;
+  bool _hasDeviceOwner = false;
 
   bool get isFirebaseConfigured => _firebaseReady;
+
+  bool get hasDeviceOwner => _hasDeviceOwner;
 
   Future<bool> initialize() async {
     try {
@@ -42,12 +60,18 @@ class AuthService {
     } catch (_) {
       _firebaseReady = false;
     }
+    try {
+      final DeviceOwnerRecord? record = await ownerStore.read();
+      _hasDeviceOwner = record != null;
+    } catch (_) {
+      _hasDeviceOwner = false;
+    }
     return _firebaseReady;
   }
 
   OwnerAccount? get currentAccount {
-    final OwnerAccount? preview = _previewAccount;
-    if (preview != null) return preview;
+    final OwnerAccount? local = _deviceOwner;
+    if (local != null) return local;
     if (!_firebaseReady) return null;
     final User? user = FirebaseAuth.instance.currentUser;
     if (user == null) return null;
@@ -93,19 +117,51 @@ class AuthService {
     }
   }
 
-  /// Local session used only while Firebase is not configured, so the rest of
-  /// the app can be reviewed on device.
-  OwnerAccount signInAsPreview() {
-    _previewAccount = const OwnerAccount(
-      email: 'preview.device.owner@local',
-      displayName: 'Preview owner',
-      isPreview: true,
+  /// Creates the owner on this phone. Fails if one already exists.
+  Future<OwnerAccount> registerDeviceOwner({
+    required String name,
+    required String email,
+    required String passcode,
+  }) async {
+    if (await ownerStore.read() != null) {
+      throw AuthException('This phone already has an owner. Unlock it instead.');
+    }
+    final String salt = Passcode.newSalt();
+    await ownerStore.save(DeviceOwnerRecord(
+      name: name.trim(),
+      email: email.trim(),
+      passcodeHash: Passcode.hash(passcode, salt),
+      salt: salt,
+    ));
+    _hasDeviceOwner = true;
+    final OwnerAccount account = OwnerAccount(
+      email: email.trim(),
+      displayName: name.trim(),
+      isDeviceOwner: true,
     );
-    return _previewAccount!;
+    _deviceOwner = account;
+    return account;
+  }
+
+  Future<OwnerAccount> unlockDeviceOwner(String passcode) async {
+    final DeviceOwnerRecord? record = await ownerStore.read();
+    if (record == null) {
+      throw AuthException('No owner on this phone yet. Set one up first.');
+    }
+    if (!Passcode.matches(passcode: passcode.trim(), salt: record.salt, hash: record.passcodeHash)) {
+      throw AuthException('That passcode is not right.');
+    }
+    final OwnerAccount account = OwnerAccount(
+      email: record.email,
+      displayName: record.name,
+      isDeviceOwner: true,
+    );
+    _deviceOwner = account;
+    return account;
   }
 
   Future<void> signOut() async {
-    _previewAccount = null;
+    _deviceOwner = null;
     if (!_firebaseReady) return;
     try {
       await GoogleSignIn.instance.signOut();
